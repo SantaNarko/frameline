@@ -40,8 +40,7 @@
       {
         "ext": "frameline",
         "name": "Frameline Project",
-        "role": "Editor",
-        "icon": "assets/icon"
+        "role": "Editor"
       }
     ],
     "win": {
