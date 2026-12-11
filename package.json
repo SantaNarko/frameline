@@ -1,0 +1,92 @@
+{
+  "name": "frameline",
+  "productName": "Frameline",
+  "version": "1.0.0",
+  "description": "Frameline: a free, open-source video editor for Windows, macOS and Linux",
+  "main": "main.js",
+  "author": "Vakaris Jonas Jankauskas",
+  "license": "MIT",
+  "homepage": "https://github.com/SantaNarko/frameline",
+  "scripts": {
+    "build": "node scripts/build.js --minify",
+    "start": "node scripts/build.js && electron .",
+    "dist": "node scripts/build.js && electron-builder"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.24.0",
+    "lucide-static": "^0.460.0"
+  },
+  "build": {
+    "appId": "com.santanarko.frameline",
+    "productName": "Frameline",
+    "npmRebuild": false,
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json",
+      "node_modules/ffmpeg-static/**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**/*"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "frameline",
+        "name": "Frameline Project",
+        "role": "Editor",
+        "icon": "assets/icon"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Frameline-Setup-${version}-Windows.${ext}"
+    },
+    "portable": {
+      "artifactName": "Frameline-${version}-Windows-portable.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg"
+        }
+      ],
+      "icon": "assets/icon.png",
+      "category": "public.app-category.video",
+      "identity": null,
+      "artifactName": "Frameline-${version}-macOS-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "assets/icon.png",
+      "category": "AudioVideo",
+      "artifactName": "Frameline-${version}-Linux-${arch}.${ext}"
+    }
+  }
+}
