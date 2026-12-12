@@ -136,7 +136,7 @@ module.exports = function setupUpdater(opts) {
       }
       if (!manual && readState().skip === latest) return { newer: true, skipped: true, current, latest };
       const pick = pickAsset(rel.assets);
-      const notes = String(rel.body || '').replace(/\r/g, '').replace(/\|[^\n]*\|/g, '').replace(/\*\*/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 700);
+      const notes = String(rel.body || '').replace(/\r/g, '').split(/\n#{1,3}\s*(Downloads?|Atsisiųsti|Files)\b/i)[0].replace(/\|[^\n]*\|/g, '').replace(/\*\*/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 700);
       const auto = pick.how !== 'page';
       const r = await dialog.showMessageBox(win(), {
         type: 'info', title: name, noLink: true, defaultId: 0, cancelId: 1,
