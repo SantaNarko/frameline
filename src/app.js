@@ -444,6 +444,14 @@ function drawRuler() {
     if (isMajor) ctx.fillText(fmtTime(tt + 1e-6, major < 1), x + 3, 11);
   }
   ctx.stroke();
+  for (const m of P.markers || []) {
+    const x = Math.round(m.t * pps) + 0.5;
+    ctx.fillStyle = '#ffb547';
+    ctx.beginPath(); ctx.moveTo(x - 5, 0); ctx.lineTo(x + 5, 0); ctx.lineTo(x + 5, 8); ctx.lineTo(x, 13); ctx.lineTo(x - 5, 8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1c1d21'; ctx.font = '700 8.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(String(m.label).slice(0, 2), x, 8);
+    ctx.textAlign = 'start'; ctx.font = '10.5px system-ui, sans-serif';
+  }
 }
 
 function updatePlayhead() {
@@ -469,7 +477,7 @@ ruler.addEventListener('pointerdown', (e) => {
 function snap(tt, ignoreIds) {
   if (!snapping) return { t: tt, at: null };
   const thr = 8 / pps;
-  const pts = [0, time];
+  const pts = [0, time, ...(P.markers || []).map((m) => m.t)];
   for (const c of P.clips) { if (ignoreIds && ignoreIds.has(c.id)) continue; pts.push(c.start, M.clipEnd(c)); }
   let best = null;
   for (const p of pts) if (Math.abs(p - tt) < thr && (best === null || Math.abs(p - tt) < Math.abs(best - tt))) best = p;
@@ -787,6 +795,17 @@ function renderInspector() {
         propSlider(c, t('Saturation'), 'saturation', -100, 100, 1));
     }
     body.append(g);
+    if (c.kind === 'video' || c.kind === 'image') {
+      const lg = h('div', { class: 'group' }, h('b', { html: icon('palette') + t('Look') }));
+      const looks = h('div', { class: 'looks' }, M.LOOKS.map((L) => h('button', { class: 'look' + ((c.look || 'none') === L.id ? ' on' : ''), title: t(L.name),
+        onclick: () => { editProp(c, t('Look'), () => { c.look = L.id; }); endEdit(); renderInspector(); } },
+        h('span', { class: 'sw', style: { filter: L.css || 'none' } }), h('small', {}, t(L.name)))));
+      lg.append(looks);
+      lg.append(h('b', { html: icon('zoom-in') + t('Ken Burns zoom') }),
+        h('div', { class: 'seg' }, [['none', t('Off')], ['in', t('Zoom in')], ['out', t('Zoom out')]].map(([v, l]) => h('button', { class: (c.kenBurns || 'none') === v ? 'on' : '', onclick: () => { editProp(c, t('Ken Burns zoom'), () => { c.kenBurns = v; }); endEdit(); renderInspector(); } }, l))));
+      if (c.kenBurns && c.kenBurns !== 'none') lg.append(propSlider(c, t('Zoom amount'), 'kbAmount', 0.05, 1, 0.01, (v) => Math.round(v * 100) + '%'));
+      body.append(lg);
+    }
   }
   const audible = c.kind === 'audio' || (c.kind === 'video' && m && m.hasAudio);
   if (audible) {
@@ -917,6 +936,7 @@ async function loadProject(text, path) {
   elements.clear();
   mediaState.clear();
   P = data;
+  if (!P.markers) P.markers = [];
   projectPath = path;
   hist.past = []; hist.future = [];
   selected = new Set();
@@ -985,7 +1005,7 @@ function updateTitle() {
 }
 
 // ------------------------------------------------------------------ export
-async function buildPlan(out, quality) {
+async function buildPlan(out, quality, extra = {}) {
   const end = M.projectDuration(P);
   const clips = [];
   const overlays = [];
@@ -999,7 +1019,7 @@ async function buildPlan(out, quality) {
       const visual = M.isVisualKind(c.kind) && !tr.hidden;
       const audio = !tr.muted && (c.kind === 'audio' || (c.kind === 'video' && m && m.hasAudio));
       if (!visual && !audio) continue;
-      const item = { ...c, visual, audio, path: m ? m.path : null, srcWidth: m ? m.width : P.width, srcHeight: m ? m.height : P.height };
+      const item = { ...c, visual, audio, path: m ? m.path : null, srcWidth: m ? m.width : P.width, srcHeight: m ? m.height : P.height, lookFf: M.lookById(c.look).ff };
       if (c.kind === 'audio') item.visual = false;
       if (c.kind === 'text' || c.kind === 'color') {
         item.overlayId = c.id;
@@ -1008,36 +1028,58 @@ async function buildPlan(out, quality) {
       clips.push(item);
     }
   }
-  return { out, width: P.width, height: P.height, fps: P.fps, duration: end, quality, clips, overlays };
+  return { out, width: P.width, height: P.height, fps: P.fps, duration: end, quality, clips, overlays, ...extra };
 }
 
+const EXPORT_SIZES = () => [
+  ['project', t('Project size'), null],
+  ['vertical', t('Vertical 9:16 (TikTok, Shorts, Reels)'), [1080, 1920]],
+  ['square', t('Square 1:1 (Instagram)'), [1080, 1080]],
+  ['hd', '1280×720 (HD)', [1280, 720]],
+  ['4k', '3840×2160 (4K)', [3840, 2160]],
+];
 async function exportDialog() {
   const end = M.projectDuration(P);
   if (end <= 0) return toast(t('The timeline is empty. Add some clips first.'));
   pause();
-  let quality = 'medium';
-  const q = h('div', { class: 'seg' });
-  const drawQ = () => { q.innerHTML = ''; for (const [k, l] of [['high', t('Best')], ['medium', t('Good')], ['small', t('Small file')]]) q.append(h('button', { class: quality === k ? 'on' : '', onclick: () => { quality = k; drawQ(); } }, l)); };
-  drawQ();
+  let quality = 'medium', format = 'mp4', size = 'project', mode = 'fill', gifWidth = 480;
+  const body = h('div', { class: 'export-body' });
   const bar = h('div', { class: 'progress' }, h('div'));
-  const status = h('div', { class: 'muted' }, `MP4 (H.264 + AAC) · ${P.width}×${P.height} · ${P.fps} fps · ${fmtTime(end, false)}`);
+  const status = h('div', { class: 'muted' });
   const err = h('div', { class: 'err' });
+  const seg = (items, get, set) => h('div', { class: 'seg' }, items.map(([k, l]) => h('button', { class: get() === k ? 'on' : '', onclick: () => { set(k); draw(); } }, l)));
+  const draw = () => {
+    body.innerHTML = '';
+    body.append(h('div', { class: 'field' }, h('span', {}, t('Format')), seg([['mp4', 'MP4 ' + t('video')], ['gif', 'GIF'], ['mp3', 'MP3 ' + t('sound only')]], () => format, (v) => (format = v))));
+    if (format === 'mp4') body.append(h('div', { class: 'field' }, h('span', {}, t('Quality')), seg([['high', t('Best')], ['medium', t('Good')], ['small', t('Small file')]], () => quality, (v) => (quality = v))));
+    if (format !== 'mp3') {
+      const sel = h('select', { onchange: (e) => { size = e.target.value; draw(); } }, EXPORT_SIZES().map(([k, l]) => h('option', { value: k, selected: size === k }, l)));
+      body.append(h('div', { class: 'field' }, h('span', {}, t('Size')), sel));
+      const tg = EXPORT_SIZES().find((x) => x[0] === size)[2];
+      if (tg && Math.abs(tg[0] / tg[1] - P.width / P.height) > 0.01) body.append(h('div', { class: 'field' }, h('span', {}, t('Fit')), seg([['fill', t('Fill (crop the sides)')], ['fit', t('Fit (black bars)')]], () => mode, (v) => (mode = v))));
+    }
+    if (format === 'gif') body.append(h('div', { class: 'field' }, h('span', {}, t('GIF width')), seg([[320, '320'], [480, '480'], [720, '720']], () => gifWidth, (v) => (gifWidth = v))));
+    const tg = EXPORT_SIZES().find((x) => x[0] === size)[2];
+    const dims = format === 'mp3' ? '' : tg ? `${tg[0]}×${tg[1]}` : `${P.width}×${P.height}`;
+    status.textContent = { mp4: 'MP4 (H.264 + AAC)', gif: 'GIF', mp3: 'MP3 192 kbps' }[format] + (dims ? ` · ${format === 'gif' ? gifWidth + ' px' : dims}` : '') + (format === 'mp4' ? ` · ${P.fps} fps` : '') + ` · ${fmtTime(end, false)}`;
+  };
+  draw();
   let running = false;
-  const close = modal(t('Export video'), [h('div', { class: 'field' }, h('span', {}, t('Quality')), q), status, bar, err], async () => {
+  const close = modal(t('Export'), [body, status, bar, err], async () => {
     if (running) return false;
-    const out = await host.exportPick(P.name + '.mp4');
+    const out = await host.exportPick(P.name + '.' + format, format);
     if (!out) return false;
     running = true;
     err.textContent = '';
     status.textContent = t('Exporting…');
-    const plan = await buildPlan(out, quality);
+    const tg = EXPORT_SIZES().find((x) => x[0] === size)[2];
+    const plan = await buildPlan(out, quality, { format, gifWidth, target: format !== 'mp3' && tg ? { w: tg[0], h: tg[1], mode } : null });
     const res = await host.exportRun(plan);
     running = false;
     if (res.ok) {
       bar.firstChild.style.width = '100%';
-      status.textContent = t('Done! Saved to ') + out;
       close();
-      modal(t('Export finished'), [h('div', {}, t('Your video is ready:')), h('div', { class: 'muted' }, out)], () => host.showInFolder(out), { ok: t('Show in folder'), cancel: t('Close') });
+      modal(t('Export finished'), [h('div', {}, format === 'mp3' ? t('Your sound is ready:') : format === 'gif' ? t('Your GIF is ready:') : t('Your video is ready:')), h('div', { class: 'muted' }, out)], () => host.showInFolder(out), { ok: t('Show in folder'), cancel: t('Close') });
     } else {
       status.textContent = res.cancelled ? t('Export cancelled.') : t('Export failed.');
       err.textContent = res.cancelled ? '' : res.error;
@@ -1045,6 +1087,65 @@ async function exportDialog() {
     return false;
   }, { ok: t('Export…'), onCancel: () => { if (running) host.exportCancel(); } });
   onProgress = (v) => { bar.firstChild.style.width = Math.round(v * 100) + '%'; status.textContent = `${t('Exporting…')} ${Math.round(v * 100)}%`; };
+}
+
+/** Draw the frame at the playhead at full project size (for "Save Frame as Picture"). */
+async function renderFullFrame(at = time) {
+  const cv = document.createElement('canvas');
+  cv.width = P.width; cv.height = P.height;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, P.width, P.height);
+  for (const c of M.visualStackAt(P, at)) {
+    const src = c.mediaId ? elementFor(c) : null;
+    if (src && src.tagName === 'VIDEO' && src.readyState < 2) await new Promise((r) => { src.addEventListener('loadeddata', r, { once: true }); setTimeout(r, 1500); });
+    drawClip(ctx, P, c, src, at);
+  }
+  return cv;
+}
+async function saveFrame() {
+  if (!P.clips.length) return toast(t('The timeline is empty. Add some clips first.'));
+  pause();
+  const out = await host.exportPick(`${P.name} ${fmtTime(time, false).replace(/:/g, '-')}.png`, 'png');
+  if (!out) return;
+  const cv = await renderFullFrame();
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+  await host.writeBytes(out, new Uint8Array(await blob.arrayBuffer()));
+  toast(t('Frame saved'));
+}
+
+// ---- markers
+function addMarker() {
+  if (P.markers.some((m) => Math.abs(m.t - time) < 0.5 / P.fps)) return;
+  commit(t('Add Marker'), () => { P.markers.push({ t: +time.toFixed(4), label: `${P.markers.length + 1}` }); P.markers.sort((a, b) => a.t - b.t); });
+}
+function removeMarker() {
+  const near = P.markers.reduce((best, m) => (!best || Math.abs(m.t - time) < Math.abs(best.t - time) ? m : best), null);
+  if (!near || Math.abs(near.t - time) > 1) return toast(t('No marker near the playhead.'));
+  commit(t('Remove Marker'), () => { P.markers = P.markers.filter((m) => m !== near); });
+}
+function jumpMarker(dir) {
+  const list = P.markers.map((m) => m.t);
+  const next = dir > 0 ? list.find((x) => x > time + 1e-3) : [...list].reverse().find((x) => x < time - 1e-3);
+  if (next != null) seek(next);
+}
+
+// ---- subtitles
+async function importSubtitles() {
+  const r = await host.openSrt();
+  if (!r) return;
+  const subs = M.parseSrt(r.text);
+  if (!subs.length) return toast(t('No subtitles found in this file.'));
+  addSubtitles(subs);
+  toast(`${subs.length} ${t('subtitles added')}`);
+}
+function addSubtitles(subs) {
+  const track = P.tracks.find((tr) => tr.kind === 'video');
+  commit(t('Import Subtitles'), () => {
+    for (const sub of subs) {
+      const c = { ...M.clipDefaults('text'), track: track.id, start: sub.start, duration: sub.end - sub.start, text: { ...M.textDefaults('subtitle'), value: sub.text }, name: sub.text.split('\n')[0] };
+      M.placeClip(P, c);
+    }
+  });
 }
 let onProgress = null;
 host.onExportProgress((v) => onProgress && onProgress(v));
@@ -1088,7 +1189,9 @@ const MENUS = () => [
     { label: t('Save Project As…'), key: 'ctrl+shift+s', action: () => saveProject(true) },
     '-',
     { label: t('Import Media…'), key: 'ctrl+i', action: importDialog },
-    { label: t('Export Video…'), key: 'ctrl+e', action: exportDialog },
+    { label: t('Import Subtitles (.srt)…'), action: importSubtitles },
+    { label: t('Export…'), key: 'ctrl+e', action: exportDialog },
+    { label: t('Save Frame as Picture…'), key: 'ctrl+shift+e', action: saveFrame },
     '-',
     { label: t('Project Settings…'), action: () => projectSettingsDialog(false) },
   ]],
@@ -1124,6 +1227,11 @@ const MENUS = () => [
     { label: t('Zoom Out Timeline'), key: '-', action: () => setZoom(pps / 1.4) },
     { label: t('Fit Timeline'), key: '\\', action: zoomToFit },
     { label: t('Snapping'), key: 'n', check: () => snapping, action: () => { snapping = !snapping; renderTlToolbar(); } },
+    '-',
+    { label: t('Add Marker'), key: 'm', action: addMarker },
+    { label: t('Remove Marker'), key: 'shift+m', action: removeMarker },
+    { label: t('Next Marker'), key: 'ctrl+arrowright', action: () => jumpMarker(1) },
+    { label: t('Previous Marker'), key: 'ctrl+arrowleft', action: () => jumpMarker(-1) },
   ]],
   [t('Help'), [
     { label: t('Keyboard Shortcuts'), action: shortcuts },
@@ -1247,7 +1355,7 @@ host.onCloseRequest(async () => { if (await confirmDiscard()) host.close(); });
   renderAll();
   sizePreview();
   if (await host.selftestFlag()) {
-    runSelfTest({ get P() { return P; }, M, host, importPaths, addMediaToTimeline, addTitle, splitAtPlayhead, seek, buildPlan, serialize, loadProject, undo, redo,
+    runSelfTest({ get P() { return P; }, M, host, importPaths, addMarker, jumpMarker, addSubtitles, renderFullFrame, setTime: (v) => seek(v), addMediaToTimeline, addTitle, splitAtPlayhead, seek, buildPlan, serialize, loadProject, undo, redo,
       setSelected: (ids) => { selected = new Set(ids); }, get time() { return time; }, renderAll, drawFrame, pv });
   }
 })();

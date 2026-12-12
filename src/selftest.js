@@ -73,6 +73,49 @@ export async function runSelfTest(ctx) {
       for (let i = 0; i < tx.length; i += 3) if (tx[i] > 200 && tx[i + 1] > 200 && tx[i + 2] > 200) white++;
       check('title text visible at 3 s', white > 0, `${white} white pixels`);
     }
+
+    // ---- 1.1 features
+    // markers
+    ctx.seek(2); ctx.addMarker(); ctx.seek(7); ctx.addMarker(); ctx.seek(0);
+    ctx.jumpMarker(1);
+    check('markers: add and jump', P().markers.length === 2 && Math.abs(P().markers[0].t - 2) < 1e-3 && Math.abs(ctx.time - 2) < 1e-3);
+    // subtitles
+    const subs = M.parseSrt('1\r\n00:00:00,500 --> 00:00:02,000\r\nHello <i>world</i>\r\n\r\n2\n00:00:02,500 --> 00:00:04,250\nSecond line\nand more\n');
+    check('srt parsing', subs.length === 2 && subs[0].text === 'Hello world' && Math.abs(subs[1].end - 4.25) < 1e-6);
+    const nBefore = P().clips.length;
+    ctx.addSubtitles(subs);
+    const subClips = P().clips.filter((c) => c.kind === 'text' && /Hello world|Second line/.test(c.text.value));
+    check('subtitles become title clips', subClips.length === 2 && P().clips.length >= nBefore + 1);
+    ctx.undo();
+    // look + ken burns on the picture
+    const pic2 = P().clips.find((c) => c.mediaId === mp.id);
+    pic2.look = 'bw'; pic2.kenBurns = 'in'; pic2.kbAmount = 0.5;
+    check('ken burns zoom value', Math.abs(M.kenBurnsZoom(pic2, pic2.start + pic2.duration) - 1.5) < 1e-6 && M.kenBurnsZoom(pic2, pic2.start) === 1);
+    // full-size frame
+    ctx.seek(6.5); await sleep(800);
+    const fr = await ctx.renderFullFrame(6.5);
+    const fp = fr.getContext('2d').getImageData(960, 540, 1, 1).data;
+    check('save frame renders full size', fr.width === 1920 && fp[2] > 150 && fp[0] < 80, Array.from(fp).join(','));
+    // vertical export with the look
+    const out2 = prep.dir + '/vertical.mp4';
+    const res2 = await host.exportRun(await ctx.buildPlan(out2, 'small', { format: 'mp4', target: { w: 1080, h: 1920, mode: 'fill' } }));
+    check('vertical export runs', res2.ok, res2.ok ? '' : res2.error);
+    if (res2.ok) {
+      const i2 = await host.probe(out2);
+      check('vertical export is 1080x1920', i2.width === 1080 && i2.height === 1920, `${i2.width}x${i2.height}`);
+      const d = await host.selftestFrame(out2, 10.5); const k = (45 * 160 + 80) * 3;
+      const g2 = [d[k], d[k + 1], d[k + 2]];
+      check('black & white look turns green grey', Math.abs(g2[0] - g2[1]) < 25 && Math.abs(g2[1] - g2[2]) < 25 && g2[1] > 40, g2.join(','));
+    }
+    // GIF and MP3
+    const gif = prep.dir + '/clip.gif';
+    const rg = await host.exportRun(await ctx.buildPlan(gif, 'small', { format: 'gif', gifWidth: 320 }));
+    check('GIF export', rg.ok, rg.ok ? '' : rg.error);
+    if (rg.ok) { const ig = await host.probe(gif); check('GIF is 320 wide', ig.width === 320, `${ig.width}x${ig.height}`); }
+    const mp3 = prep.dir + '/sound.mp3';
+    const rm = await host.exportRun(await ctx.buildPlan(mp3, 'small', { format: 'mp3' }));
+    check('MP3 export', rm.ok, rm.ok ? '' : rm.error);
+    if (rm.ok) { const im = await host.probe(mp3); check('MP3 has sound only, 13 s', im.hasAudio && !im.hasVideo && Math.abs(im.duration - 13) < 0.3, `${im.duration}`); }
   } catch (e) {
     check('no errors: ' + (e && e.stack ? e.stack : e), false);
   }

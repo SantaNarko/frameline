@@ -1,5 +1,5 @@
 // Drawing a frame of the project (used for the preview and for titles in the export)
-import { fadeAt } from './model.js';
+import { fadeAt, lookById, kenBurnsZoom } from './model.js';
 
 export function textFont(t, scale = 1) {
   return `${t.italic ? 'italic ' : ''}${t.bold ? '700' : '400'} ${Math.max(1, t.size * scale)}px ${JSON.stringify(t.font || 'Arial')}, sans-serif`;
@@ -60,9 +60,13 @@ export function drawClip(ctx, p, c, source, t) {
       if (c.brightness) f.push(`brightness(${1 + c.brightness / 100})`);
       if (c.contrast) f.push(`contrast(${1 + c.contrast / 100})`);
       if (c.saturation) f.push(`saturate(${1 + c.saturation / 100})`);
+      const look = lookById(c.look).css;
+      if (look) f.push(look);
       if (f.length) ctx.filter = f.join(' ');
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(source, -w / 2, -h / 2, w, h);
+      const z = kenBurnsZoom(c, t);
+      if (z !== 1) { ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.clip(); }
+      ctx.drawImage(source, (-w * z) / 2, (-h * z) / 2, w * z, h * z);
     }
   }
   ctx.restore();

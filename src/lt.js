@@ -50,6 +50,15 @@ export default {
   'Back / Pause / Forward': 'Atgal / pauzė / pirmyn', 'One frame back / forward': 'Vienas kadras atgal / pirmyn', 'Previous / next edit': 'Ankstesnis / kitas kirpimas',
   'Start / end': 'Pradžia / pabaiga', 'Split at playhead': 'Perkirpti ties žymekliu', 'Ripple delete': 'Ištrinti ir sutraukti', 'Add title': 'Pridėti pavadinimą',
   'Zoom timeline': 'Laiko juostos mastelis',
+  // 1.1
+  'Look': 'Spalvų stilius', 'None': 'Jokio', 'Cinematic': 'Kino', 'Vintage': 'Senovinis', 'Black & White': 'Nespalvotas', 'Warm': 'Šiltas', 'Cool': 'Šaltas', 'Vivid': 'Ryškus', 'Matte': 'Matinis',
+  'Ken Burns zoom': 'Lėtas priartinimas (Ken Burns)', 'Off': 'Išjungta', 'Zoom in': 'Priartinti', 'Zoom out': 'Nutolinti', 'Zoom amount': 'Priartinimo dydis',
+  'Format': 'Formatas', 'video': 'vaizdo įrašas', 'sound only': 'tik garsas', 'Fit': 'Talpinimas',
+  'Project size': 'Projekto dydis', 'Vertical 9:16 (TikTok, Shorts, Reels)': 'Vertikalus 9:16 (TikTok, Shorts, Reels)', 'Square 1:1 (Instagram)': 'Kvadratas 1:1 (Instagram)',
+  'Fill (crop the sides)': 'Užpildyti (nukirpti kraštus)', 'Fit (black bars)': 'Talpinti (juodos juostos)', 'GIF width': 'GIF plotis',
+  'Your sound is ready:': 'Tavo garsas paruoštas:', 'Your GIF is ready:': 'Tavo GIF paruoštas:', 'Save Frame as Picture…': 'Išsaugoti kadrą kaip paveikslėlį…', 'Frame saved': 'Kadras išsaugotas',
+  'Add Marker': 'Pridėti žymą', 'Remove Marker': 'Pašalinti žymą', 'Next Marker': 'Kita žyma', 'Previous Marker': 'Ankstesnė žyma', 'No marker near the playhead.': 'Šalia žymeklio žymos nėra.',
+  'Import Subtitles (.srt)…': 'Importuoti subtitrus (.srt)…', 'Import Subtitles': 'Importuoti subtitrus', 'No subtitles found in this file.': 'Šiame faile subtitrų nerasta.', 'subtitles added': 'subtitrai pridėti',
   // title defaults
   'Your title': 'Tavo pavadinimas', 'Name Surname\nWhat they do': 'Vardas Pavardė\nKuo užsiima', 'Subtitle text': 'Subtitro tekstas',
 };

@@ -130,8 +130,10 @@ ipcMain.handle('media:peaks', async (_e, file, perSecond = 50) => {
 });
 
 // ---------- export ----------
-ipcMain.handle('export:pick', async (_e, name) => {
-  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('videos'), name), filters: [{ name: 'MP4 video', extensions: ['mp4'] }] });
+ipcMain.handle('export:pick', async (_e, name, kind = 'mp4') => {
+  const f = { mp4: { name: 'MP4 video', extensions: ['mp4'] }, gif: { name: 'GIF animation', extensions: ['gif'] }, mp3: { name: 'MP3 sound', extensions: ['mp3'] }, png: { name: 'PNG picture', extensions: ['png'] } }[kind];
+  const where = kind === 'mp3' ? app.getPath('music') : kind === 'png' ? app.getPath('pictures') : app.getPath('videos');
+  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(where, name), filters: [f] });
   return r.canceled ? null : r.filePath;
 });
 
@@ -171,6 +173,12 @@ ipcMain.handle('export:run', async (_e, plan) => {
   }
 });
 
+ipcMain.handle('file:writeBytes', (_e, p, bytes) => { fs.writeFileSync(p, Buffer.from(bytes)); return true; });
+ipcMain.handle('srt:open', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Subtitles', extensions: ['srt'] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  return { path: r.filePaths[0], text: fs.readFileSync(r.filePaths[0], 'utf8') };
+});
 ipcMain.handle('export:cancel', () => { if (exportProc) exportProc.kill('SIGTERM'); });
 
 const num = (v) => Number(v).toFixed(4).replace(/\.?0+$/, '') || '0';
@@ -216,7 +224,13 @@ function buildFfmpegArgs(plan, pngPaths) {
         // fit inside the frame, then apply the clip's own scale
         const fit = Math.min(W / c.srcWidth, H / c.srcHeight) * (c.scale || 1);
         const w = Math.max(2, Math.round((c.srcWidth * fit) / 2) * 2), h = Math.max(2, Math.round((c.srcHeight * fit) / 2) * 2);
-        chain.push(`scale=${w}:${h}:flags=lanczos`, 'setsar=1', 'format=rgba');
+        if (c.kenBurns && c.kenBurns !== 'none') {
+          // zoom inside the clip's own frame; scaled up 2x first so the slow zoom does not wobble
+          const a = num(c.kbAmount ?? 0.2), N = Math.max(1, Math.round(c.duration * fps) - 1);
+          const z = c.kenBurns === 'in' ? `1+${a}*on/${N}` : `1+${a}-${a}*on/${N}`;
+          chain.push(`scale=${w * 2}:${h * 2}:flags=lanczos`, `zoompan=z='${z}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${w}x${h}:fps=${fps}`, 'setsar=1', 'format=rgba');
+        } else chain.push(`scale=${w}:${h}:flags=lanczos`, 'setsar=1', 'format=rgba');
+        if (c.lookFf) chain.push(c.lookFf, 'format=rgba');
         if (c.brightness || c.contrast || c.saturation) {
           const b = 1 + (c.brightness || 0) / 100;
           if (Math.abs(b - 1) > 1e-3) chain.push(`colorchannelmixer=rr=${num(b)}:gg=${num(b)}:bb=${num(b)}`);
@@ -250,9 +264,28 @@ function buildFfmpegArgs(plan, pngPaths) {
       audioLabels.push(lbl);
     }
   }
-  filters.push(`[${base}]format=yuv420p[vout]`);
+  const tg = plan.target;
+  let fit = '';
+  if (tg && (tg.w !== W || tg.h !== H)) {
+    fit = tg.mode === 'fill'
+      ? `scale=${tg.w}:${tg.h}:force_original_aspect_ratio=increase:flags=lanczos,crop=${tg.w}:${tg.h},`
+      : `scale=${tg.w}:${tg.h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${tg.w}:${tg.h}:(ow-iw)/2:(oh-ih)/2:color=black,`;
+  }
+  filters.push(`[${base}]${fit}format=yuv420p[vout]`);
   if (audioLabels.length) filters.push(`${audioLabels.map((l) => `[${l}]`).join('')}amix=inputs=${audioLabels.length}:normalize=0:dropout_transition=0,atrim=duration=${num(duration)},apad=whole_dur=${num(duration)}[aout]`);
   else filters.push(`anullsrc=r=48000:cl=stereo,atrim=duration=${num(duration)}[aout]`);
+  const kind = plan.format || 'mp4';
+  if (kind === 'gif') {
+    const gw = plan.gifWidth || 480, gfps = plan.gifFps || 15;
+    filters.push(`[vout]fps=${gfps},scale=${gw}:-2:flags=lanczos,split[g1][g2]`, '[g1]palettegen=stats_mode=diff[gp]', '[g2][gp]paletteuse=dither=bayer:bayer_scale=4[gout]', '[aout]anullsink');
+    args.push('-filter_complex', filters.join(';'), '-map', '[gout]', '-loop', '0', '-t', num(duration), plan.out);
+    return args;
+  }
+  if (kind === 'mp3') {
+    filters.push('[vout]nullsink');
+    args.push('-filter_complex', filters.join(';'), '-map', '[aout]', '-c:a', 'libmp3lame', '-b:a', '192k', '-t', num(duration), plan.out);
+    return args;
+  }
   const crf = { high: '18', medium: '22', small: '27' }[plan.quality] || '20';
   args.push('-filter_complex', filters.join(';'), '-map', '[vout]', '-map', '[aout]',
     '-c:v', 'libx264', '-preset', plan.quality === 'high' ? 'slow' : 'medium', '-crf', crf, '-pix_fmt', 'yuv420p', '-r', String(fps),

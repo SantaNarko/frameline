@@ -7,7 +7,7 @@ const ICONS = [
   'play', 'pause', 'skip-back', 'skip-forward', 'chevron-first', 'chevron-last', 'scissors', 'trash-2', 'plus', 'film', 'music', 'image',
   'type', 'square', 'volume-2', 'volume-x', 'eye', 'eye-off', 'undo-2', 'redo-2', 'download', 'folder-open', 'save', 'file-plus', 'x',
   'check', 'zoom-in', 'zoom-out', 'magnet', 'unlink', 'copy', 'maximize', 'circle-help', 'clapperboard', 'settings', 'upload', 'repeat',
-  'gauge', 'sun', 'contrast', 'droplet', 'move', 'rotate-cw', 'blend', 'audio-lines', 'triangle-alert',
+  'gauge', 'sun', 'contrast', 'droplet', 'move', 'rotate-cw', 'blend', 'audio-lines', 'triangle-alert', 'palette', 'bookmark', 'captions',
 ];
 
 const dir = path.join(__dirname, '..', 'node_modules', 'lucide-static', 'icons');

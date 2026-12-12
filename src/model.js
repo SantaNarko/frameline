@@ -14,6 +14,7 @@ export function newProject(name, width = 1920, height = 1080, fps = 30) {
       { id: uid('t'), kind: 'audio', name: 'A2', muted: false, hidden: false },
     ],
     clips: [],
+    markers: [],
   };
 }
 
@@ -23,6 +24,7 @@ export function clipDefaults(kind) {
     volume: 1, opacity: 1, scale: 1, x: 0, y: 0, rotation: 0, fadeIn: 0, fadeOut: 0,
     audioFadeIn: 0, audioFadeOut: 0, brightness: 0, contrast: 0, saturation: 0,
     text: null, color: '#000000', name: '',
+    look: 'none', kenBurns: 'none', kbAmount: 0.2,
   };
 }
 
@@ -39,7 +41,7 @@ export const clipEnd = (c) => c.start + c.duration;
 
 export class History {
   constructor() { this.past = []; this.future = []; }
-  snapshot(p) { return JSON.stringify({ tracks: p.tracks, clips: p.clips, width: p.width, height: p.height, fps: p.fps, name: p.name }); }
+  snapshot(p) { return JSON.stringify({ tracks: p.tracks, clips: p.clips, markers: p.markers || [], width: p.width, height: p.height, fps: p.fps, name: p.name }); }
   push(p, label) { this.past.push({ label, s: this.snapshot(p) }); if (this.past.length > 150) this.past.shift(); this.future = []; }
   undo(p) { const h = this.past.pop(); if (!h) return null; this.future.push({ label: h.label, s: this.snapshot(p) }); Object.assign(p, JSON.parse(h.s)); return h.label; }
   redo(p) { const h = this.future.pop(); if (!h) return null; this.past.push({ label: h.label, s: this.snapshot(p) }); Object.assign(p, JSON.parse(h.s)); return h.label; }
@@ -139,4 +141,42 @@ export function fadeAt(c, t, inKey = 'fadeIn', outKey = 'fadeOut') {
   if (c[inKey] > 0 && local < c[inKey]) f = Math.min(f, local / c[inKey]);
   if (c[outKey] > 0 && local > c.duration - c[outKey]) f = Math.min(f, (c.duration - local) / c[outKey]);
   return Math.max(0, Math.min(1, f));
+}
+
+/** Colour looks: `css` for the preview, `ff` for the ffmpeg export (they match closely). */
+export const LOOKS = [
+  { id: 'none', name: 'None', css: '', ff: '' },
+  { id: 'cinematic', name: 'Cinematic', css: 'contrast(1.15) saturate(0.88) sepia(0.12) hue-rotate(-10deg)', ff: 'eq=contrast=1.15:saturation=0.88,colorbalance=rs=-0.06:bs=0.08:rh=0.08:bh=-0.06' },
+  { id: 'vintage', name: 'Vintage', css: 'sepia(0.45) contrast(0.9) brightness(1.05) saturate(0.85)', ff: 'curves=preset=vintage,eq=saturation=0.85' },
+  { id: 'bw', name: 'Black & White', css: 'grayscale(1) contrast(1.1)', ff: 'hue=s=0,eq=contrast=1.1' },
+  { id: 'warm', name: 'Warm', css: 'sepia(0.22) saturate(1.15) brightness(1.03)', ff: 'colorbalance=rs=0.10:gs=0.02:bs=-0.10:rm=0.08:bm=-0.08,eq=saturation=1.1' },
+  { id: 'cool', name: 'Cool', css: 'sepia(0.25) hue-rotate(175deg) saturate(1.1) brightness(1.02)', ff: 'colorbalance=rs=-0.08:bs=0.12:rm=-0.06:bm=0.10' },
+  { id: 'vivid', name: 'Vivid', css: 'saturate(1.45) contrast(1.08)', ff: 'eq=saturation=1.45:contrast=1.08' },
+  { id: 'matte', name: 'Matte', css: 'contrast(0.82) brightness(1.08) saturate(0.85)', ff: 'eq=contrast=0.82:brightness=0.05:saturation=0.85' },
+];
+export const lookById = (id) => LOOKS.find((l) => l.id === id) || LOOKS[0];
+
+/** Ken Burns zoom (1 = no zoom) for a clip at time t. */
+export function kenBurnsZoom(c, t) {
+  if (!c.kenBurns || c.kenBurns === 'none') return 1;
+  const a = c.kbAmount ?? 0.2;
+  const k = Math.max(0, Math.min(1, (t - c.start) / Math.max(0.001, c.duration)));
+  return c.kenBurns === 'in' ? 1 + a * k : 1 + a * (1 - k);
+}
+
+/** Read an .srt subtitle file into [{start, end, text}] (seconds). */
+export function parseSrt(text) {
+  const out = [];
+  const time = (s) => { const m = s.trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4].padEnd(3, '0').slice(0, 3) / 1000 : null; };
+  for (const block of String(text).replace(/^﻿/, '').replace(/\r/g, '').split(/\n\s*\n/)) {
+    const lines = block.split('\n').filter((l) => l.trim() !== '');
+    const i = lines.findIndex((l) => l.includes('-->'));
+    if (i < 0) continue;
+    const [a, b] = lines[i].split('-->');
+    const start = time(a), end = time(b);
+    const body = lines.slice(i + 1).join('\n').replace(/<[^>]+>/g, '').trim();
+    if (start == null || end == null || end <= start || !body) continue;
+    out.push({ start, end, text: body });
+  }
+  return out;
 }

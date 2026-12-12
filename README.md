@@ -27,10 +27,16 @@
 - **Titles**: big titles, name bars (lower thirds) and subtitles with any font, color, size, position and a background box
 - **Clip properties**: scale, position, rotation, opacity, fade in and out, brightness, contrast, saturation, volume
   (up to 200%), sound fades, and speed from 0.25× to 4× (the sound keeps its pitch)
+- **Looks**: one-click colour styles – Cinematic, Vintage, Black & White, Warm, Cool, Vivid and Matte – the same in the preview and the export
+- **Ken Burns zoom**: a slow zoom in or out on pictures and videos
+- **Subtitles**: import an `.srt` file and every line becomes a subtitle title on the timeline
+- **Markers** (M) on the ruler; jump between them with Ctrl+← / Ctrl+→, and clips snap to them
 - **Detach audio** from a video clip to edit the sound separately, with waveforms on audio clips
 - **Live preview** with frame-accurate scrubbing, J/K/L and arrow keys, loop playback
 - **Project sizes**: 16:9 (YouTube), 9:16 (TikTok, Reels, Shorts), 1:1, 4K and 720p, at 24 to 60 fps
-- **Export** to MP4 (H.264 + AAC) with FFmpeg, in three quality levels, with a progress bar
+- **Export** to MP4 (H.264 + AAC) in three quality levels, **GIF**, or **MP3** (sound only), with a progress bar.
+  Export any project as vertical 9:16, square 1:1, 720p or 4K (fill or fit with black bars)
+- **Save Frame as Picture** (Ctrl+Shift+E): the frame under the playhead as a full-size PNG
 - **Projects** are saved as small `.frameline` files that point to your media
 - Full **undo/redo** and **English and Lithuanian** (Edit → Language)
 
@@ -56,7 +62,10 @@ Frameline is not code-signed yet. On Windows click **More info → Run anyway**;
 | T | Add a title |
 | N | Snapping on or off |
 | = / - / \ | Zoom the timeline in, out, or fit |
-| Ctrl+E | Export video |
+| Ctrl+E | Export (MP4, GIF, MP3) |
+| Ctrl+Shift+E | Save the frame as a picture |
+| M / Shift+M | Add / remove a marker |
+| Ctrl+← / Ctrl+→ | Previous / next marker |
 
 ## How it works
 
@@ -76,6 +85,13 @@ npm ci
 npm start          # build and run
 npm run dist       # make an installer for your system
 ```
+
+## Changes
+
+### 1.1.0
+- Looks (colour styles), Ken Burns zoom, .srt subtitle import, markers
+- Export to GIF and MP3, export in other sizes (vertical, square, 720p, 4K), save a frame as a picture
+- The self-test checks 32 things, including real GIF, MP3 and vertical exports
 
 ## License
 
