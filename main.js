@@ -8,6 +8,12 @@ const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 
 let win = null;
+
+// updates from GitHub Releases (Help → Check for Updates…, and once a day by itself)
+require('./updater')({
+  repo: 'SantaNarko/frameline', name: 'Frameline', window: () => win,
+  lang: () => { try { const l = readSettings().language; return l && l !== 'auto' ? l : app.getLocale(); } catch { return app.getLocale(); } },
+});
 let forceClose = false;
 let exportProc = null;
 

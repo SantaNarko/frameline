@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('host', {
   fileUrl: (p) => ipcRenderer.invoke('file:url', p),
   recent: () => ipcRenderer.invoke('recent:list'),
   getSettings: () => ipcRenderer.invoke('settings:get'),
+  checkUpdates: () => ipcRenderer.invoke('updater:check'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   close: () => ipcRenderer.invoke('app:close'),
   setTitle: (t) => ipcRenderer.invoke('app:title', t),

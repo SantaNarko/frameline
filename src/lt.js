@@ -8,7 +8,7 @@ export default {
   'Split at Playhead': 'Perkirpti ties žymekliu', 'Detach Audio': 'Atskirti garsą', 'Add Title': 'Pridėti pavadinimą', 'Add Lower Third': 'Pridėti vardo juostą',
   'Add Subtitle': 'Pridėti subtitrą', 'Add Color Background': 'Pridėti spalvotą foną', 'Play / Pause': 'Groti / pauzė',
   'Zoom In Timeline': 'Priartinti laiko juostą', 'Zoom Out Timeline': 'Nutolinti laiko juostą', 'Fit Timeline': 'Talpinti laiko juostą', 'Snapping': 'Prilipimas',
-  'Keyboard Shortcuts': 'Klaviatūros trumpiniai', 'Frameline on GitHub': 'Frameline GitHub\'e', 'About Frameline': 'Apie Frameline',
+  'Check for Updates…': 'Ieškoti atnaujinimų…', 'Keyboard Shortcuts': 'Klaviatūros trumpiniai', 'Frameline on GitHub': 'Frameline GitHub\'e', 'About Frameline': 'Apie Frameline',
   'A free, open-source video editor.': 'Nemokamas atviro kodo vaizdo įrašų redaktorius.', 'Uses FFmpeg (LGPL/GPL)': 'Naudoja FFmpeg (LGPL/GPL)',
   // bin
   'Media': 'Failai', 'Import': 'Importuoti', 'Title': 'Pavadinimas', 'Drop videos, music and pictures here, or press Import.': 'Nutempk čia vaizdo įrašus, muziką ir nuotraukas arba spausk Importuoti.',
