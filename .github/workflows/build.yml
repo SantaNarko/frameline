@@ -76,11 +76,12 @@ jobs:
           path: ${{ matrix.files }}
 
   release:
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.release != ''
+    if: always() && github.event_name == 'workflow_dispatch' && github.event.inputs.release != ''
     needs: build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with: { path: out, merge-multiple: true }
       - uses: softprops/action-gh-release@v2
         with:
