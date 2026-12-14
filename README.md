@@ -93,6 +93,11 @@ npm run dist       # make an installer for your system
 - Export to GIF and MP3, export in other sizes (vertical, square, 720p, 4K), save a frame as a picture
 - The self-test checks 32 things, including real GIF, MP3 and vertical exports
 
+
+## Windows installer
+
+The Windows installer is made with [Nova Setup](https://github.com/SantaNarko/nova-setup). It needs no administrator rights, replaces an older Frameline installation, and adds Frameline to **Settings → Apps** with an uninstaller. If Windows SmartScreen warns you, choose **More info → Run anyway**. See the [code signing policy](CODE_SIGNING.md).
+
 ## License
 
 [MIT](LICENSE) © 2026 Vakaris Jonas Jankauskas.

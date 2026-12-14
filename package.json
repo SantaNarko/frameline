@@ -1,7 +1,7 @@
 {
   "name": "frameline",
   "productName": "Frameline",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Frameline: a free, open-source video editor for Windows, macOS and Linux",
   "main": "main.js",
   "author": "Vakaris Jonas Jankauskas",
@@ -47,7 +47,7 @@
     "win": {
       "target": [
         {
-          "target": "nsis",
+          "target": "dir",
           "arch": [
             "x64"
           ]

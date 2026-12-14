@@ -44,6 +44,32 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: npx electron-builder ${{ matrix.args }} --publish never
+      - name: Make the installer (Nova Setup)
+        if: runner.os == 'Windows'
+        uses: SantaNarko/nova-setup@main
+        with:
+          name: Frameline
+          version: "1.1.2"
+          dir: dist/win-unpacked
+          exe: Frameline.exe
+          out: dist/Frameline-Setup-1.1.2-Windows.exe
+          icon: assets/icon.png
+          id: com.santanarko.frameline
+          accent: "#ff8a3d"
+          accent2: "#ffb347"
+          description: "Video editor: timeline, cuts, titles, effects and export with FFmpeg."
+          description-lt: "Vaizdo įrašų redaktorius: laiko juosta, karpymas, titrai, efektai ir eksportas."
+          url: https://github.com/${{ github.repository }}
+          data: "%APPDATA%\\Frameline"
+      - name: Sign the Windows files (when SignPath is set up)
+        if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: SantaNarko/nova-setup/sign@main
+        with:
+          files: dist/*.exe
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.os }}
