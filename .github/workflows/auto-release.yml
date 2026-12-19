@@ -1,0 +1,31 @@
+# When the version in package.json goes up on main, start "build.yml" for that version.
+# (A release made with the built-in token cannot start other workflows by itself,
+#  but it can start one by hand like the "Run workflow" button does.)
+name: Auto release
+
+on:
+  push:
+    branches: [main]
+    paths: ['package.json', '.github/workflows/auto-release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the release build if this version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          if gh release view "v$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v$V is already released"
+          else
+            echo "Releasing v$V"
+            gh workflow run build.yml -R "$GITHUB_REPOSITORY" --ref main -f release="v$V"
+          fi
