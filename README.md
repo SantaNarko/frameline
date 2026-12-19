@@ -47,6 +47,11 @@
 | Windows 10/11 | `Frameline-Setup-x.y.z-Windows.exe` or `Frameline-x.y.z-Windows-portable.exe` |
 | macOS 12 or newer (Apple Silicon) | `Frameline-x.y.z-macOS-arm64.dmg` |
 | Linux (x86_64) | `Frameline-x.y.z-Linux-x86_64.AppImage` |
+| Android | `Frameline.apk` |
+| iPhone / iPad | `Frameline.ipa` (install with AltStore or Sideloadly) |
+| Any browser | open **https://vakajank-cy.github.io/frameline/** (or unzip `Frameline-Web.zip` onto a web server) |
+
+On phones and in the browser, Frameline uses ffmpeg compiled to WebAssembly, so importing and exporting happen on the device itself. It works best with short videos; for long or 4K films use the computer version.
 
 Frameline is not code-signed yet. On Windows click **More info → Run anyway**; on macOS right-click the app and choose **Open**.
 

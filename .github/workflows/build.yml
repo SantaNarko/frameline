@@ -49,10 +49,10 @@ jobs:
         uses: Vakajank-cy/nova-setup@main
         with:
           name: Frameline
-          version: "1.1.4"
+          version: "1.1.5"
           dir: dist/win-unpacked
           exe: Frameline.exe
-          out: dist/Frameline-Setup-1.1.4-Windows.exe
+          out: dist/Frameline-Setup-1.1.5-Windows.exe
           icon: assets/icon.png
           id: com.vakajank.frameline
           accent: "#ff8a3d"
@@ -75,17 +75,64 @@ jobs:
           name: ${{ matrix.os }}
           path: ${{ matrix.files }}
 
+  web:
+    # The browser version: the same editor, with ffmpeg compiled to WebAssembly for importing and exporting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build
+      - name: Get ffmpeg for the browser
+        run: |
+          mkdir -p "$RUNNER_TEMP/ffw" && cd "$RUNNER_TEMP/ffw"
+          npm pack -s @ffmpeg/ffmpeg@0.12.15 @ffmpeg/core@0.12.10
+          mkdir a b && tar xzf ffmpeg-ffmpeg-*.tgz -C a && tar xzf ffmpeg-core-*.tgz -C b
+          mkdir ff && cp a/package/dist/umd/ffmpeg.js a/package/dist/umd/814.ffmpeg.js b/package/dist/umd/ffmpeg-core.js b/package/dist/umd/ffmpeg-core.wasm ff/
+      - run: python3 scripts/web_build.py "${{ github.event.inputs.release || 'dev' }}" _web "$RUNNER_TEMP/ffw/ff"
+      - uses: actions/upload-artifact@v4
+        with: { name: web, path: _web }
+      - name: Zip for the release
+        run: cd _web && zip -qr ../Frameline-Web.zip . && cd .. && mkdir -p _zip && mv Frameline-Web.zip _zip/
+      - uses: actions/upload-artifact@v4
+        with: { name: Web-zip, path: _zip/Frameline-Web.zip }
+      - name: Put the browser version online (GitHub Pages)
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.release != ''
+        run: |
+          cd _web && touch .nojekyll
+          git init -q -b gh-pages && git add -A
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Web version ${{ github.event.inputs.release }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+
   release:
     if: always() && github.event_name == 'workflow_dispatch' && github.event.inputs.release != ''
-    needs: build
+    needs: [build, web]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         continue-on-error: true
-        with: { path: out, merge-multiple: true }
+        with: { path: out, merge-multiple: true, pattern: "{windows-latest,macos-latest,ubuntu-22.04,Web-zip}" }
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release }}
           name: Frameline ${{ github.event.inputs.release }}
           files: out/*
           make_latest: true
+
+  phones:
+    # Android and iPhone apps, made from the browser version
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.release != ''
+    needs: release
+    uses: Vakajank-cy/nova-setup/.github/workflows/web-app.yml@main
+    permissions:
+      contents: write
+    with:
+      tag: ${{ github.event.inputs.release }}
+      name: Frameline
+      id: com.vakajank.frameline
+      file: Frameline
+      icon: assets/icon.png
+      background: "#141416"
+      accent: "#ff6b3d"
+      desktop: false
