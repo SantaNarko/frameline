@@ -88,32 +88,30 @@ module.exports = function setupUpdater(opts) {
   }
 
   /**
-   * Writes a tiny script that waits until this app has really closed, installs, and starts it again.
-   * (Not `timeout`: in a hidden window it fails at once, so the installer used to start while the
-   * app was still open, removed the old files and could not write the new ones.)
+   * Waits (in a hidden PowerShell) until this app has really closed, then installs and starts it again.
+   * PowerShell runs without any console window, and it needs no console tools: an earlier version
+   * used cmd with `timeout` (fails at once without a console) and then `tasklist | find`
+   * (opened a terminal window on Windows 11 and waited there for typing).
    */
-  function runAfterExit(lines) {
+  function runAfterExit(psLines) {
     const dir = path.join(os.tmpdir(), name.replace(/\W+/g, '') + '-update');
     fs.mkdirSync(dir, { recursive: true });
-    const cmd = path.join(dir, 'update.cmd');
-    const exeName = path.basename(process.execPath);
-    fs.writeFileSync(cmd, [
-      '@echo off',
-      'setlocal',
-      'set n=0',
-      ':wait',
-      // every window and helper of the app (they share the .exe name) must be gone, at most ~40 s
-      `tasklist /FI "IMAGENAME eq ${exeName}" /NH 2>nul | "%SystemRoot%\\System32\\find.exe" /I "${exeName}" >nul || goto go`,
-      'set /a n+=1',
-      'if %n% geq 40 taskkill /F /IM "' + exeName + '" >nul 2>&1',
-      'if %n% geq 45 goto go',
-      'ping -n 2 127.0.0.1 >nul',
-      'goto wait',
-      ':go',
-      'ping -n 2 127.0.0.1 >nul',
-      ...lines, '',
+    const script = path.join(dir, 'update.ps1');
+    const proc = path.basename(process.execPath).replace(/\.exe$/i, '');
+    const q = (x) => "'" + String(x).replace(/'/g, "''") + "'";
+    fs.writeFileSync(script, '\ufeff' + [
+      "$ErrorActionPreference = 'SilentlyContinue'",
+      `$name = ${q(proc)}`,
+      '# wait until every window and helper of the app (they share the .exe name) is gone, at most ~45 s',
+      'for ($i = 0; ($i -lt 45) -and (Get-Process -Name $name); $i++) {',
+      '  if ($i -ge 40) { Stop-Process -Name $name -Force }',
+      '  Start-Sleep -Seconds 1',
+      '}',
+      'Start-Sleep -Seconds 1',
+      ...psLines, '',
     ].join('\r\n'));
-    spawn('cmd.exe', ['/c', cmd], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script],
+      { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     app.exit(0);
   }
 
@@ -127,17 +125,21 @@ module.exports = function setupUpdater(opts) {
       await download(pick.asset.browser_download_url, file, progress);
     } finally { progress(-1); }
     const exe = process.execPath;
+    const q = (x) => "'" + String(x).replace(/'/g, "''") + "'";
     if (pick.how === 'installer') {
       // Nova Setup / NSIS: /S installs quietly into the folder it is already in.
       // If the quiet install did not work, open the installer window so nothing is left broken.
       runAfterExit([
-        `"${file}" /S`,
-        'ping -n 2 127.0.0.1 >nul',
-        `if exist "${exe}" (start "" "${exe}") else (start "" "${file}")`,
+        `Start-Process -FilePath ${q(file)} -ArgumentList '/S' -Wait`,
+        'Start-Sleep -Seconds 1',
+        `if (Test-Path -LiteralPath ${q(exe)}) { Start-Process -FilePath ${q(exe)} } else { Start-Process -FilePath ${q(file)} }`,
       ]);
     } else if (pick.how === 'portable') {
       const target = process.env.PORTABLE_EXECUTABLE_FILE;
-      runAfterExit([`move /y "${file}" "${target}" >nul`, `start "" "${target}"`]);
+      runAfterExit([
+        `Move-Item -LiteralPath ${q(file)} -Destination ${q(target)} -Force`,
+        `Start-Process -FilePath ${q(target)}`,
+      ]);
     } else if (pick.how === 'appimage') {
       const target = process.env.APPIMAGE;
       fs.chmodSync(file, 0o755);
