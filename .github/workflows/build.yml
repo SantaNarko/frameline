@@ -46,7 +46,7 @@ jobs:
         run: npx electron-builder ${{ matrix.args }} --publish never
       - name: Make the installer (Nova Setup)
         if: runner.os == 'Windows'
-        uses: SantaNarko/nova-setup@main
+        uses: Vakajank-cy/nova-setup@main
         with:
           name: Frameline
           version: "1.1.2"
@@ -54,7 +54,7 @@ jobs:
           exe: Frameline.exe
           out: dist/Frameline-Setup-1.1.2-Windows.exe
           icon: assets/icon.png
-          id: com.santanarko.frameline
+          id: com.vakajank.frameline
           accent: "#ff8a3d"
           accent2: "#ffb347"
           description: "Video editor: timeline, cuts, titles, effects and export with FFmpeg."
@@ -63,7 +63,7 @@ jobs:
           data: "%APPDATA%\\Frameline"
       - name: Sign the Windows files (when SignPath is set up)
         if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: SantaNarko/nova-setup/sign@main
+        uses: Vakajank-cy/nova-setup/sign@main
         with:
           files: dist/*.exe
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}

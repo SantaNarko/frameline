@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/SantaNarko/frameline/releases/latest"><b>Download the latest version</b></a>
+  <a href="https://github.com/Vakajank-cy/frameline/releases/latest"><b>Download the latest version</b></a>
 </p>
 
 <p align="center"><img src="docs/screenshot.png" alt="Frameline screenshot" width="900"></p>
@@ -96,7 +96,7 @@ npm run dist       # make an installer for your system
 
 ## Windows installer
 
-The Windows installer is made with [Nova Setup](https://github.com/SantaNarko/nova-setup). It needs no administrator rights, replaces an older Frameline installation, and adds Frameline to **Settings → Apps** with an uninstaller. If Windows SmartScreen warns you, choose **More info → Run anyway**. See the [code signing policy](CODE_SIGNING.md).
+The Windows installer is made with [Nova Setup](https://github.com/Vakajank-cy/nova-setup). It needs no administrator rights, replaces an older Frameline installation, and adds Frameline to **Settings → Apps** with an uninstaller. If Windows SmartScreen warns you, choose **More info → Run anyway**. See the [code signing policy](CODE_SIGNING.md).
 
 ## License
 

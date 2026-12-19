@@ -1235,7 +1235,7 @@ const MENUS = () => [
   ]],
   [t('Help'), [
     { label: t('Keyboard Shortcuts'), action: shortcuts },
-    { label: t('Frameline on GitHub'), action: () => host.openExternal('https://github.com/SantaNarko/frameline') },
+    { label: t('Frameline on GitHub'), action: () => host.openExternal('https://github.com/Vakajank-cy/frameline') },
     { label: t('Check for Updates…'), action: () => host.checkUpdates() },
     { label: t('About Frameline'), action: about },
   ]],

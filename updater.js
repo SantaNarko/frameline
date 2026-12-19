@@ -1,6 +1,6 @@
-// Updates from GitHub Releases, the same in every SantaNarko desktop app.
+// Updates from GitHub Releases, the same in every Vakajank-cy desktop app.
 //
-//   require('./updater')({ repo: 'SantaNarko/prism', name: 'Prism' });
+//   require('./updater')({ repo: 'Vakajank-cy/prism', name: 'Prism' });
 //
 // - Looks for a newer release a few seconds after start (at most once a day) and when
 //   the app asks (ipc 'updater:check', e.g. a "Check for updates" button).

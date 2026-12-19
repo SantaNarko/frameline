@@ -11,7 +11,7 @@ let win = null;
 
 // updates from GitHub Releases (Help → Check for Updates…, and once a day by itself)
 require('./updater')({
-  repo: 'SantaNarko/frameline', name: 'Frameline', window: () => win,
+  repo: 'Vakajank-cy/frameline', name: 'Frameline', window: () => win,
   lang: () => { try { const l = readSettings().language; return l && l !== 'auto' ? l : app.getLocale(); } catch { return app.getLocale(); } },
 });
 let forceClose = false;
@@ -357,5 +357,5 @@ ipcMain.handle('selftest:done', (_e, ok, log) => {
 });
 ipcMain.handle('selftest:flag', () => process.argv.includes('--selftest'));
 
-app.whenReady().then(() => { app.setAppUserModelId('com.santanarko.frameline'); createWindow(); });
+app.whenReady().then(() => { app.setAppUserModelId('com.vakajank.frameline'); createWindow(); });
 app.on('window-all-closed', () => app.quit());
