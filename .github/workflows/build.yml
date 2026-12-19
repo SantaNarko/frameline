@@ -49,10 +49,10 @@ jobs:
         uses: Vakajank-cy/nova-setup@main
         with:
           name: Frameline
-          version: "1.1.2"
+          version: "1.1.3"
           dir: dist/win-unpacked
           exe: Frameline.exe
-          out: dist/Frameline-Setup-1.1.2-Windows.exe
+          out: dist/Frameline-Setup-1.1.3-Windows.exe
           icon: assets/icon.png
           id: com.vakajank.frameline
           accent: "#ff8a3d"

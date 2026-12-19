@@ -87,12 +87,32 @@ module.exports = function setupUpdater(opts) {
     if (total && got !== total) throw new Error('download incomplete');
   }
 
-  /** Writes a tiny script that waits for us to close, installs, and starts the app again. */
+  /**
+   * Writes a tiny script that waits until this app has really closed, installs, and starts it again.
+   * (Not `timeout`: in a hidden window it fails at once, so the installer used to start while the
+   * app was still open, removed the old files and could not write the new ones.)
+   */
   function runAfterExit(lines) {
     const dir = path.join(os.tmpdir(), name.replace(/\W+/g, '') + '-update');
     fs.mkdirSync(dir, { recursive: true });
     const cmd = path.join(dir, 'update.cmd');
-    fs.writeFileSync(cmd, ['@echo off', 'timeout /t 2 /nobreak >nul', ...lines, ''].join('\r\n'));
+    const exeName = path.basename(process.execPath);
+    fs.writeFileSync(cmd, [
+      '@echo off',
+      'setlocal',
+      'set n=0',
+      ':wait',
+      // every window and helper of the app (they share the .exe name) must be gone, at most ~40 s
+      `tasklist /FI "IMAGENAME eq ${exeName}" /NH 2>nul | "%SystemRoot%\\System32\\find.exe" /I "${exeName}" >nul || goto go`,
+      'set /a n+=1',
+      'if %n% geq 40 taskkill /F /IM "' + exeName + '" >nul 2>&1',
+      'if %n% geq 45 goto go',
+      'ping -n 2 127.0.0.1 >nul',
+      'goto wait',
+      ':go',
+      'ping -n 2 127.0.0.1 >nul',
+      ...lines, '',
+    ].join('\r\n'));
     spawn('cmd.exe', ['/c', cmd], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     app.exit(0);
   }
@@ -108,8 +128,13 @@ module.exports = function setupUpdater(opts) {
     } finally { progress(-1); }
     const exe = process.execPath;
     if (pick.how === 'installer') {
-      // NSIS: /S installs quietly into the folder it is already in
-      runAfterExit([`"${file}" /S`, `start "" "${exe}"`]);
+      // Nova Setup / NSIS: /S installs quietly into the folder it is already in.
+      // If the quiet install did not work, open the installer window so nothing is left broken.
+      runAfterExit([
+        `"${file}" /S`,
+        'ping -n 2 127.0.0.1 >nul',
+        `if exist "${exe}" (start "" "${exe}") else (start "" "${file}")`,
+      ]);
     } else if (pick.how === 'portable') {
       const target = process.env.PORTABLE_EXECUTABLE_FILE;
       runAfterExit([`move /y "${file}" "${target}" >nul`, `start "" "${target}"`]);
